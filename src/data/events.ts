@@ -23,7 +23,22 @@ export interface AcademyEvent {
   /** Short note displayed instead of a registration button. */
   note?: { en: string; fr: string };
   registration?: { capacity: number; closesAt?: string };
+  /** Guest speaker shown on the event card; `photo` = file name in src/assets/events/. */
+  speaker?: { name: string; role: { en: string; fr: string }; photo?: string };
+  /** Highlighted conditions (members only, certificate…), shown on the card and in the e-mail. */
+  conditions?: { en: string; fr: string }[];
+  /** Year-of-study choices offered in the form (default: STUDY_LEVELS). */
+  levels?: readonly LevelKey[];
+  /** Extra questions of the registration form. */
+  form?: {
+    specialisation?: boolean;
+    motivation?: boolean;
+    /** Required checkboxes. */
+    consents?: ConsentKey[];
+  };
 }
+
+export type ConsentKey = 'membership' | 'certificate';
 
 export const events: AcademyEvent[] = [
   {
@@ -55,6 +70,34 @@ export const events: AcademyEvent[] = [
     place: { en: 'IHEC Carthage, Amphi 1', fr: 'IHEC Carthage, Amphi 1' },
     registration: { capacity: 150 },
   },
+  {
+    slug: 'public-speaking-workshop-2026',
+    date: '2026-12-04T13:30:00+01:00',
+    endDate: '2026-12-04T15:00:00+01:00',
+    format: 'onsite',
+    title: { en: 'Workshop: Master Public Speaking', fr: 'Workshop : Master Public Speaking' },
+    description: {
+      en: 'Speak with confidence. Make an impact. An interactive workshop to build your confidence, sharpen your communication skills and become a more effective speaker.',
+      fr: 'Speak with confidence. Make an impact. Un atelier interactif pour gagner en assurance, améliorer votre communication et devenir un·e orateur·rice plus efficace.',
+    },
+    place: { en: 'Incubateur Room (Bloc A), IHEC Carthage', fr: 'Salle Incubateur (Bloc A), IHEC Carthage' },
+    speaker: {
+      name: 'Professor Jamey Pitts',
+      role: { en: 'Senior Lecturer, Central Washington University', fr: 'Senior Lecturer, Central Washington University' },
+      photo: 'jamey-pitts',
+    },
+    conditions: [
+      {
+        en: 'Reserved for IHEC English Academy members — annual membership: 30 TND (access to all the academy’s activities for the year).',
+        fr: 'Réservé aux membres de l’IHEC English Academy — adhésion annuelle : 30 DT (accès à toutes les activités de l’année).',
+      },
+      { en: 'Certificate of participation for attendees.', fr: 'Certificat de participation remis aux participant·es.' },
+      { en: 'Only 15 places, first come, first served.', fr: 'Seulement 15 places, attribuées par ordre d’inscription.' },
+    ],
+    levels: ['Y1', 'Y2', 'Y3', 'MS'],
+    form: { specialisation: true, motivation: true, consents: ['membership', 'certificate'] },
+    registration: { capacity: 15 },
+  },
 ];
 
 const clock = (iso: string, lang: Lang) =>
@@ -82,7 +125,12 @@ export const closesAt = (event: AcademyEvent): string => {
 export const registrationOpen = (event: AcademyEvent, now = Date.now()) =>
   Boolean(event.registration) && now < Date.parse(closesAt(event));
 
-export const STUDY_LEVELS = ['L1', 'L2', 'L3', 'M1', 'M2'] as const;
+export const LEVEL_KEYS = ['L1', 'L2', 'L3', 'M1', 'M2', 'Y1', 'Y2', 'Y3', 'MS'] as const;
+export type LevelKey = (typeof LEVEL_KEYS)[number];
+export const STUDY_LEVELS: readonly LevelKey[] = ['L1', 'L2', 'L3', 'M1', 'M2'];
+
+/** Choices offered for an event (in this order), "Other" is always added by the form. */
+export const eventLevels = (e: AcademyEvent): readonly LevelKey[] => e.levels ?? STUDY_LEVELS;
 
 const LEVEL_LABELS: Record<string, string> = {
   L1: '1re année licence',
@@ -90,6 +138,10 @@ const LEVEL_LABELS: Record<string, string> = {
   L3: '3e année licence',
   M1: '1re année master',
   M2: '2e année master',
+  Y1: '1re année',
+  Y2: '2e année',
+  Y3: '3e année',
+  MS: 'Étudiant·e en master',
 };
 
 /** Readable level for the admin area and exports ("Autre : …" values are kept as entered). */

@@ -13,6 +13,15 @@ export interface Registration {
   lang: 'en' | 'fr';
   created_at: Date;
   checked_in_at: Date | null;
+  details: RegistrationDetails | null;
+}
+
+/** Answers to an event's extra questions (see `form` in src/data/events.ts). */
+export interface RegistrationDetails {
+  specialisation?: string;
+  motivation?: string;
+  /** Accepted checkboxes, with the time they were accepted. */
+  consents?: Record<string, string>;
 }
 
 let client: postgres.Sql | undefined;
@@ -51,6 +60,10 @@ export const registerAttendee = async (p: {
     select * from register_attendee(${p.event}, ${p.capacity}, ${p.code}, ${p.firstName}, ${p.lastName},
       ${p.email}, ${p.phone}, ${p.level}, ${p.lang})`;
   return row;
+};
+
+export const setDetails = async (code: string, details: RegistrationDetails) => {
+  await db()`update registrations set details = ${db().json(details as postgres.JSONValue)} where ticket_code = ${code}`;
 };
 
 export const findByCode = async (code: string) => {

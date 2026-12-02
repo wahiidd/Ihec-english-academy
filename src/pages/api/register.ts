@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
-import { STUDY_LEVELS, findEvent, registrationOpen } from '../../data/events';
-import { findByCode, registerAttendee } from '../../lib/server/db';
+import { eventLevels, findEvent, registrationOpen } from '../../data/events';
+import { findByCode, registerAttendee, setDetails, type RegistrationDetails } from '../../lib/server/db';
 import { sendTicket } from '../../lib/server/mail';
 import { newTicketCode, ticketUrl } from '../../lib/server/tickets';
 
@@ -10,6 +10,10 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
+/** Multi-line answer: keeps line breaks, trims the rest. */
+const cleanText = (v: unknown, max: number) =>
+  typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max) : '';
+const checked = (v: unknown) => v === true || v === 'on' || v === 'true';
 
 export const POST: APIRoute = async ({ request, site }) => {
   let body: Record<string, unknown>;
@@ -39,8 +43,15 @@ export const POST: APIRoute = async ({ request, site }) => {
   if (!lastName) fields.lastName = true;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) fields.email = true;
   if (!/^\+?[\d\s().-]{8,20}$/.test(phone)) fields.phone = true;
-  const isLevel = (STUDY_LEVELS as readonly string[]).includes(levelChoice);
+  const isLevel = (eventLevels(event) as readonly string[]).includes(levelChoice);
   if (!isLevel && !(levelChoice === 'other' && levelOther.length >= 2)) fields.level = true;
+
+  // Extra questions configured for this event.
+  const extra = event.form ?? {};
+  const specialisation = clean(body.specialisation, 120);
+  const motivation = cleanText(body.motivation, 1500);
+  if (extra.specialisation && specialisation.length < 2) fields.specialisation = true;
+  for (const key of extra.consents ?? []) if (!checked(body[`consent_${key}`])) fields[`consent_${key}`] = true;
   if (Object.keys(fields).length) return json({ status: 'invalid', fields }, 400);
 
   const level = isLevel ? levelChoice : `Autre : ${levelOther}`;
@@ -65,6 +76,21 @@ export const POST: APIRoute = async ({ request, site }) => {
   }
 
   if (result.out_status === 'full') return json({ status: 'full', remaining: 0 }, 409);
+
+  if (result.out_status === 'ok' && event.form) {
+    const now = new Date().toISOString();
+    const details: RegistrationDetails = {
+      ...(extra.specialisation ? { specialisation } : {}),
+      ...(extra.motivation && motivation ? { motivation } : {}),
+      ...(extra.consents?.length ? { consents: Object.fromEntries(extra.consents.map((k) => [k, now])) } : {}),
+    };
+    try {
+      await setDetails(result.out_code!, details);
+    } catch (err) {
+      // The seat is booked; the answers are secondary — log and carry on.
+      console.error('register: details not saved', err);
+    }
+  }
 
   const code = result.out_code!;
   // A second sign-up with the same e-mail re-sends the original ticket.

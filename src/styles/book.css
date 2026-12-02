@@ -2036,3 +2036,15 @@ html.bk-mobile .ledger div {
     padding-top: 1rem;
   }
 }
+
+/* ---------- Event speaker + conditions (book) ---------- */
+.ev__conditions {
+  margin: 6px 0 0;
+  padding: 0 0 0 16px;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.ev .speaker {
+  margin-top: 6px;
+}

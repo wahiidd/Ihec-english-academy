@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro';
-import { STUDY_LEVELS } from '../data/events';
+import { LEVEL_KEYS, eventLevels, events } from '../data/events';
 import { t, type Lang } from '../i18n/utils';
 
 interface Props {
@@ -9,7 +9,14 @@ interface Props {
 
 const { lang } = Astro.props;
 const f = t(lang).form;
-const levels = [...STUDY_LEVELS, 'other'] as const;
+const levels = [...LEVEL_KEYS, 'other'] as const;
+// What the form asks for each event (levels offered, extra questions, required checkboxes).
+const config = Object.fromEntries(
+  events
+    .filter((e) => e.registration)
+    .map((e) => [e.slug, { levels: eventLevels(e), ...(e.form ?? {}), consents: e.form?.consents ?? [] }]),
+);
+const consentKeys = ['membership', 'certificate'] as const;
 ---
 
 <dialog class="regd" data-registration-dialog aria-labelledby="regd-title" data-lang={lang}>
@@ -45,7 +52,7 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
       </div>
 
       <label class="field">
-        <span>{f.email}</span>
+        <span data-email-label data-default={f.email} data-ihec={f.emailIhec}>{f.email}</span>
         <input name="email" type="email" inputmode="email" autocomplete="email" required maxlength="254" />
         <small class="field__error" data-error-for="email">{f.errors.email}</small>
       </label>
@@ -57,11 +64,11 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
       </label>
 
       <fieldset class="field levels">
-        <legend>{f.level}</legend>
+        <legend data-level-legend data-default={f.level} data-academic={f.levelAcademic}>{f.level}</legend>
         <div class="levels__grid">
           {
             levels.map((level) => (
-              <label class="level">
+              <label class="level" data-level-key={level}>
                 <input type="radio" name="level" value={level} required />
                 <span>{f.levels[level]}</span>
               </label>
@@ -71,6 +78,29 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
         <input class="levels__other" name="levelOther" placeholder={f.levelOther} aria-label={f.levelOther} maxlength="60" hidden />
         <small class="field__error" data-error-for="level">{f.errors.level}</small>
       </fieldset>
+
+      <label class="field" data-extra="specialisation" hidden>
+        <span>{f.specialisation}</span>
+        <input name="specialisation" maxlength="120" disabled />
+        <small class="field__error" data-error-for="specialisation">{f.errors.specialisation}</small>
+      </label>
+
+      <label class="field" data-extra="motivation" hidden>
+        <span>{f.motivation} <em class="field__opt">({f.optional})</em></span>
+        <textarea name="motivation" rows="3" maxlength="1500" disabled></textarea>
+      </label>
+
+      {
+        consentKeys.map((key) => (
+          <div class="field consent" data-extra={`consent_${key}`} hidden>
+            <label class="consent__box">
+              <input type="checkbox" name={`consent_${key}`} disabled />
+              <span>{f.consents[key]}</span>
+            </label>
+            <small class="field__error" data-error-for={`consent_${key}`}>{f.errors.consent}</small>
+          </div>
+        ))
+      }
 
       <p class="regd__alert" data-alert role="alert" hidden></p>
 
@@ -92,7 +122,7 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
   </div>
 </dialog>
 
-<script define:vars={{ f }}>
+<script define:vars={{ f, config }}>
   const dialog = document.querySelector('[data-registration-dialog]');
   const form = dialog.querySelector('[data-form]');
   const done = dialog.querySelector('[data-done]');
@@ -106,7 +136,30 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
     const field = form.querySelector(`[data-error-for="${name}"]`)?.closest('.field');
     field?.classList.toggle('has-error', on);
     const input = form.querySelector(`[name="${name}"]`);
-    if (input && input.type !== 'radio') input.setAttribute('aria-invalid', String(on));
+    if (input && input.type !== 'radio' && input.type !== 'checkbox') input.setAttribute('aria-invalid', String(on));
+  };
+
+  // Shows only the questions this event asks for (hidden fields are disabled, so not sent).
+  let current = { levels: [], consents: [] };
+  const configure = (c) => {
+    current = c;
+    form.querySelectorAll('[data-level-key]').forEach((el) => {
+      const on = el.dataset.levelKey === 'other' || c.levels.includes(el.dataset.levelKey);
+      el.hidden = !on;
+      el.querySelector('input').disabled = !on;
+    });
+    const show = (name, on) => {
+      const block = form.querySelector(`[data-extra="${name}"]`);
+      block.hidden = !on;
+      block.querySelectorAll('input, textarea').forEach((i) => (i.disabled = !on));
+    };
+    show('specialisation', Boolean(c.specialisation));
+    show('motivation', Boolean(c.motivation));
+    ['membership', 'certificate'].forEach((k) => show(`consent_${k}`, c.consents.includes(k)));
+    const email = form.querySelector('[data-email-label]');
+    email.textContent = c.specialisation ? email.dataset.ihec : email.dataset.default;
+    const legend = form.querySelector('[data-level-legend]');
+    legend.textContent = c.specialisation ? legend.dataset.academic : legend.dataset.default;
   };
 
   const open = (slug, title, trigger) => {
@@ -118,6 +171,7 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
     other.hidden = true;
     form.querySelectorAll('.has-error').forEach((el) => el.classList.remove('has-error'));
     form.elements.event.value = slug;
+    configure(config[slug] ?? { levels: [], consents: [] });
     dialog.querySelector('[data-dialog-event]').textContent = title;
     dialog.showModal();
     form.elements.firstName.focus();
@@ -139,6 +193,7 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
   });
 
   form.addEventListener('change', (e) => {
+    if (e.target.type === 'checkbox') setError(e.target.name, !e.target.checked);
     if (e.target.name === 'level') {
       other.hidden = e.target.value !== 'other';
       if (!other.hidden) other.focus();
@@ -147,7 +202,7 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
   });
   // Clear a field's error as soon as the user fixes it.
   form.addEventListener('input', (e) => {
-    if (e.target.name && e.target.name !== 'level') setError(e.target.name === 'levelOther' ? 'level' : e.target.name, false);
+    if (e.target.name && e.target.name !== 'level' && e.target.type !== 'checkbox') setError(e.target.name === 'levelOther' ? 'level' : e.target.name, false);
   });
 
   const validate = (data) => {
@@ -157,13 +212,19 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email.trim())) errors.email = true;
     if (!/^\+?[\d\s().-]{8,20}$/.test(data.phone.trim())) errors.phone = true;
     if (!data.level || (data.level === 'other' && data.levelOther.trim().length < 2)) errors.level = true;
+    if (current.specialisation && (data.specialisation ?? '').trim().length < 2) errors.specialisation = true;
+    current.consents.forEach((k) => {
+      if (!data[`consent_${k}`]) errors[`consent_${k}`] = true;
+    });
     return errors;
   };
 
   const showErrors = (errors) => {
-    ['firstName', 'lastName', 'email', 'phone', 'level'].forEach((n) => setError(n, Boolean(errors[n])));
+    ['firstName', 'lastName', 'email', 'phone', 'level', 'specialisation', 'consent_membership', 'consent_certificate'].forEach((n) =>
+      setError(n, Boolean(errors[n])),
+    );
     const first = Object.keys(errors)[0];
-    if (first) (first === 'level' ? form.querySelector('[name=level]') : form.elements[first]).focus();
+    if (first) (first === 'level' ? form.querySelector('[name=level]:not(:disabled)') : form.elements[first]).focus();
   };
 
   const busy = (on) => {
@@ -312,7 +373,7 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
     font-weight: 600;
     color: var(--navy);
   }
-  .field input:not([type='radio']) {
+  .field input:not([type='radio'], [type='checkbox']) {
     width: 100%;
     min-height: 48px;
     padding: 0 0.9rem;
@@ -388,6 +449,55 @@ const levels = [...STUDY_LEVELS, 'other'] as const;
   }
   .levels__other {
     margin-top: 0.5rem;
+  }
+  .field[hidden],
+  .level[hidden] {
+    display: none;
+  }
+  .field__opt {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .field textarea {
+    width: 100%;
+    min-height: 88px;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid #c3d2e1;
+    border-radius: 10px;
+    background: #fff;
+    font: 500 1rem/1.5 var(--font-sans);
+    color: var(--ink);
+    resize: vertical;
+  }
+  .field textarea:focus {
+    outline: none;
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgb(58 155 213 / 0.25);
+  }
+  .consent__box {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid #c3d2e1;
+    border-radius: 10px;
+    background: var(--bg-soft);
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .consent__box input {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    min-height: 0 !important;
+    margin: 1px 0 0;
+    padding: 0 !important;
+    accent-color: var(--navy);
+  }
+  .has-error .consent__box {
+    border-color: #b42318;
   }
 
   .regd__alert {

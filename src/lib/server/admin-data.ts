@@ -25,6 +25,8 @@ export interface SheetRow {
   levelRaw: string;
   createdAt: string;
   checkedInAt: string | null;
+  specialisation: string;
+  motivation: string;
 }
 
 const toRow = (r: Registration): SheetRow => ({
@@ -37,6 +39,8 @@ const toRow = (r: Registration): SheetRow => ({
   levelRaw: r.study_level,
   createdAt: r.created_at.toISOString(),
   checkedInAt: r.checked_in_at?.toISOString() ?? null,
+  specialisation: r.details?.specialisation ?? '',
+  motivation: r.details?.motivation ?? '',
 });
 
 export const sheet = async (event: AcademyEvent) => {

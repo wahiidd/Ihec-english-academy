@@ -12,8 +12,13 @@ create table if not exists registrations (
   study_level   text        not null,
   lang          text        not null default 'fr',
   created_at    timestamptz not null default now(),
-  checked_in_at timestamptz
+  checked_in_at timestamptz,
+  -- Answers to an event's extra questions (specialisation, motivation, accepted checkboxes).
+  details       jsonb
 );
+
+-- Added for the public speaking workshop (Dec. 2026); safe to run again.
+alter table registrations add column if not exists details jsonb;
 
 -- One registration per e-mail and per event.
 create unique index if not exists registrations_event_email_key

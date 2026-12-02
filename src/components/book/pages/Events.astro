@@ -2,6 +2,7 @@
 /* Only included in the book when events are scheduled. */
 import Page from '../Page.astro';
 import Icon from '../../Icon.astro';
+import Speaker from '../../Speaker.astro';
 import { closesAt, eventTime, upcomingEvents } from '../../../data/events';
 import { t, formatDate, type Lang } from '../../../i18n/utils';
 
@@ -32,6 +33,12 @@ const list = upcomingEvents().slice(0, 3);
               {ev.showTime !== false && <> · {eventTime(ev, lang)}</>}
               {ev.place && <> · {ev.place[lang]}</>}
             </p>
+            {ev.speaker && <Speaker speaker={ev.speaker} lang={lang} label={e.speaker} size={48} />}
+            {ev.conditions && (
+              <ul class="ev__conditions">
+                {ev.conditions.map((c) => <li>{c[lang]}</li>)}
+              </ul>
+            )}
             {ev.note && <p class="ev__note">{ev.note[lang]}</p>}
             {ev.registration && (
               <>

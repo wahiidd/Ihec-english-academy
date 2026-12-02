@@ -11,6 +11,8 @@ const copy = {
     date: 'Date',
     time: 'Time',
     place: 'Place',
+    speaker: 'Facilitator',
+    good: 'Good to know',
     qrHelp: 'Show this QR code at the entrance — on your phone or printed. Your PDF ticket is attached to this e-mail.',
     download: 'Download my ticket (PDF)',
     fallback: 'QR code not showing?',
@@ -27,6 +29,8 @@ const copy = {
     date: 'Date',
     time: 'Heure',
     place: 'Lieu',
+    speaker: 'Intervenant',
+    good: 'À savoir',
     qrHelp: 'Présentez ce QR code à l’entrée — sur votre téléphone ou imprimé. Votre billet PDF est joint à cet e-mail.',
     download: 'Télécharger mon billet (PDF)',
     fallback: 'Le QR code ne s’affiche pas ?',
@@ -59,10 +63,12 @@ export const ticketEmail = (m: TicketEmail) => {
   const place = m.event.place?.[m.lang] ?? '';
   const name = escape(m.firstName);
   const shortCode = m.code.slice(0, 8).toUpperCase();
+  const speaker = m.event.speaker ? `${m.event.speaker.name} — ${m.event.speaker.role[m.lang]}` : '';
+  const conditions = (m.event.conditions ?? []).map((x) => x[m.lang]);
 
   const row = (label: string, value: string) => `
     <tr>
-      <td style="padding:10px 0;border-bottom:1px solid #DCE5EE;font:500 13px/1.4 Arial,Helvetica,sans-serif;color:#4A5872;text-transform:uppercase;letter-spacing:.08em;width:90px;">${label}</td>
+      <td style="padding:10px 0;border-bottom:1px solid #DCE5EE;font:500 13px/1.4 Arial,Helvetica,sans-serif;color:#4A5872;text-transform:uppercase;letter-spacing:.08em;width:118px;">${label}</td>
       <td style="padding:10px 0;border-bottom:1px solid #DCE5EE;font:600 16px/1.4 Arial,Helvetica,sans-serif;color:#0F2A5C;">${escape(value)}</td>
     </tr>`;
 
@@ -95,7 +101,16 @@ export const ticketEmail = (m: TicketEmail) => {
           ${row(c.date, day)}
           ${m.event.showTime === false ? '' : row(c.time, time)}
           ${place ? row(c.place, place) : ''}
-        </table>
+          ${speaker ? row(c.speaker, speaker) : ''}
+        </table>${
+          conditions.length
+            ? `
+        <div style="margin:16px 0 0;padding:14px 16px;border-radius:12px;background:#E3F4F2;">
+          <p style="margin:0 0 6px;font:700 12px/1.4 Arial,Helvetica,sans-serif;color:#1A7A72;text-transform:uppercase;letter-spacing:.08em;">${c.good}</p>
+          ${conditions.map((x) => `<p style="margin:4px 0 0;font:400 14px/1.5 Arial,Helvetica,sans-serif;color:#13213D;">✓ ${escape(x)}</p>`).join('')}
+        </div>`
+            : ''
+        }
       </td></tr>
       <tr><td align="center" style="padding:24px 32px 8px;">
         <table role="presentation" cellpadding="0" cellspacing="0" style="background:#F3F7FA;border-radius:16px;">
@@ -135,6 +150,8 @@ export const ticketEmail = (m: TicketEmail) => {
     `${c.date}: ${day}`,
     m.event.showTime === false ? '' : `${c.time}: ${time}`,
     place ? `${c.place}: ${place}` : '',
+    speaker ? `${c.speaker}: ${speaker}` : '',
+    ...(conditions.length ? ['', `${c.good}:`, ...conditions.map((x) => `- ${x}`)] : []),
     '',
     `${c.ticketNo} ${shortCode}`,
     c.qrHelp,

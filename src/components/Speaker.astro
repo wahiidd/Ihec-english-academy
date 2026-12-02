@@ -1,0 +1,69 @@
+---
+/* Guest speaker of an event: round photo (src/assets/events/<photo>.jpg|png) + name and role. */
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { AcademyEvent } from '../data/events';
+import type { Lang } from '../i18n/utils';
+
+interface Props {
+  speaker: NonNullable<AcademyEvent['speaker']>;
+  lang: Lang;
+  label: string;
+  size?: number;
+}
+
+const { speaker, lang, label, size = 64 } = Astro.props;
+const photos = import.meta.glob<{ default: ImageMetadata }>('../assets/events/*.{jpg,jpeg,png,webp}', { eager: true });
+const photo = speaker.photo
+  ? Object.entries(photos).find(([path]) => path.split('/').pop()!.replace(/\.\w+$/, '') === speaker.photo)?.[1].default
+  : undefined;
+---
+
+<div class="speaker" style={`--size: ${size}px`}>
+  {
+    photo && (
+      <Image class="speaker__photo" src={photo} alt={speaker.name} width={size * 2} height={size * 2} fit="cover" position="top" loading="lazy" />
+    )
+  }
+  <div>
+    <p class="speaker__label">{label}</p>
+    <p class="speaker__name">{speaker.name}</p>
+    <p class="speaker__role">{speaker.role[lang]}</p>
+  </div>
+</div>
+
+<style>
+  .speaker {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-top: 0.75rem;
+  }
+  .speaker :global(.speaker__photo) {
+    flex-shrink: 0;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: 50% 30%;
+    box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgb(58 155 213 / 0.45);
+  }
+  .speaker__label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--blue-ink);
+  }
+  .speaker__name {
+    font-family: var(--font-serif);
+    font-weight: 700;
+    font-size: 1.05rem;
+    line-height: 1.2;
+    color: var(--navy);
+  }
+  .speaker__role {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+</style>

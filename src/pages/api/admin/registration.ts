@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { STUDY_LEVELS, findEvent } from '../../../data/events';
+import { LEVEL_KEYS, findEvent } from '../../../data/events';
 import { isAdmin } from '../../../lib/server/auth';
 import { deleteRegistration, updateRegistration } from '../../../lib/server/db';
 import { sendTicket } from '../../../lib/server/mail';
@@ -22,7 +22,7 @@ export const PATCH: APIRoute = async ({ request, cookies, site }) => {
   const phone = clean(body.phone, 30);
   const levelChoice = clean(body.level, 10);
   const levelOther = clean(body.levelOther, 60);
-  const isLevel = (STUDY_LEVELS as readonly string[]).includes(levelChoice);
+  const isLevel = (LEVEL_KEYS as readonly string[]).includes(levelChoice);
 
   const fields: Record<string, true> = {};
   if (!firstName) fields.firstName = true;

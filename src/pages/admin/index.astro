@@ -150,6 +150,10 @@ const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
                   <option value="L3">3e année licence</option>
                   <option value="M1">1re année master</option>
                   <option value="M2">2e année master</option>
+                  <option value="Y1">1re année</option>
+                  <option value="Y2">2e année</option>
+                  <option value="Y3">3e année</option>
+                  <option value="MS">Étudiant·e en master</option>
                   <option value="other">Autre</option>
                 </select>
               </label>
@@ -183,6 +187,8 @@ const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
     levelRaw: string;
     createdAt: string;
     checkedInAt: string | null;
+    specialisation: string;
+    motivation: string;
   };
   type Sheet = {
     event: { slug: string; capacity: number };
@@ -234,7 +240,7 @@ const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
       const order = new Map([...data.rows].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((r, i) => [r.code, i + 1]));
       const rows = data.rows
         .filter((r) => (filter === 'all' ? true : filter === 'present' ? r.checkedInAt : !r.checkedInAt))
-        .filter((r) => !q || norm(`${r.firstName} ${r.lastName} ${r.email} ${r.phone} ${r.level}`).includes(q))
+        .filter((r) => !q || norm(`${r.firstName} ${r.lastName} ${r.email} ${r.phone} ${r.level} ${r.specialisation}`).includes(q))
         .sort((a, b) => {
           const v =
             sort.key === 'name'
@@ -252,7 +258,14 @@ const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
           tr.append(el('td', 'num', String(order.get(r.code))));
           const name = el('td');
           name.append(el('strong', '', `${r.firstName} ${r.lastName}`));
-          tr.append(name, el('td', '', r.level));
+          if (r.motivation) {
+            const why = el('details', 'why');
+            why.append(el('summary', '', 'Motivation'), el('p', '', r.motivation));
+            name.append(why);
+          }
+          const level = el('td', '', r.level);
+          if (r.specialisation) level.append(el('small', 'sub', r.specialisation));
+          tr.append(name, level);
           const mail = el('td');
           const a = el('a', '', r.email);
           a.href = `mailto:${r.email}`;
@@ -351,7 +364,7 @@ const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
       field('lastName').value = r.lastName;
       field('email').value = r.email;
       field('phone').value = r.phone;
-      const known = ['L1', 'L2', 'L3', 'M1', 'M2'].includes(r.levelRaw);
+      const known = ['L1', 'L2', 'L3', 'M1', 'M2', 'Y1', 'Y2', 'Y3', 'MS'].includes(r.levelRaw);
       field('level').value = known ? r.levelRaw : 'other';
       field('levelOther').value = known ? '' : r.levelRaw.replace(/^Autre\s*:\s*/, '');
       syncOther();
@@ -897,5 +910,25 @@ const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
     tbody tr.flash {
       animation: none;
     }
+  }
+  .sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.78rem;
+    color: #4a5872;
+  }
+  .why {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: #4a5872;
+  }
+  .why summary {
+    cursor: pointer;
+    color: #1f6fae;
+  }
+  .why p {
+    max-width: 34ch;
+    margin: 4px 0 0;
+    white-space: pre-line;
   }
 </style>

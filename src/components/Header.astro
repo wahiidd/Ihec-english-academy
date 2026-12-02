@@ -94,7 +94,7 @@ const links = [
       toggle?.focus();
     }
   });
-  window.matchMedia('(min-width: 1240px)').addEventListener('change', (e) => e.matches && setOpen(false));
+  window.matchMedia('(min-width: 1340px)').addEventListener('change', (e) => e.matches && setOpen(false));
 
   const onScroll = () => header?.classList.toggle('is-scrolled', window.scrollY > 8);
   onScroll();
@@ -124,6 +124,8 @@ const links = [
     box-shadow: 0 4px 20px rgb(15 42 92 / 0.06);
   }
   .header__inner {
+    /* wider than the page content: the navigation needs the room */
+    max-width: calc(1290px + 2 * var(--gutter));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -254,7 +256,7 @@ const links = [
     display: block;
   }
 
-  @media (max-width: 1239px) {
+  @media (max-width: 1339px) {
     .menu-toggle {
       display: grid;
     }

@@ -36,22 +36,24 @@ const addSheet = (wb: ExcelJS.Workbook, s: Sheet, used: Set<string>) => {
     { key: 'email', width: 32 },
     { key: 'phone', width: 18 },
     { key: 'level', width: 26 },
+    { key: 'specialisation', width: 26 },
     { key: 'createdAt', width: 18 },
     { key: 'status', width: 14 },
     { key: 'checkedInAt', width: 18 },
+    { key: 'motivation', width: 60 },
   ];
 
-  ws.mergeCells('A1:I1');
+  ws.mergeCells('A1:K1');
   ws.getCell('A1').value = s.event.label;
   ws.getCell('A1').font = { bold: true, size: 15, color: { argb: NAVY } };
-  ws.mergeCells('A2:I2');
+  ws.mergeCells('A2:K2');
   ws.getCell('A2').value =
     `Inscrits : ${s.stats.registered} / ${s.event.capacity}   ·   Validés : ${s.stats.present}   ·   En attente : ${s.stats.pending}   ·   ` +
     `Export du ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Tunis' }).format(new Date())}`;
   ws.getCell('A2').font = { size: 10, color: { argb: GREY } };
 
   const header = ws.getRow(4);
-  header.values = ['N°', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Niveau', 'Inscrit le', 'Statut', 'Validé le'];
+  header.values = ['N°', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Niveau', 'Spécialité', 'Inscrit le', 'Statut', 'Validé le', 'Motivation'];
   header.height = 22;
   header.eachCell((c) => {
     c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -67,12 +69,15 @@ const addSheet = (wb: ExcelJS.Workbook, s: Sheet, used: Set<string>) => {
       email: r.email,
       phone: r.phone,
       level: r.level,
+      specialisation: r.specialisation,
+      motivation: r.motivation,
       createdAt: tunis(r.createdAt),
       status: r.checkedInAt ? 'Validé' : 'En attente',
       checkedInAt: r.checkedInAt ? tunis(r.checkedInAt) : '',
     });
     row.getCell('createdAt').numFmt = 'dd/mm/yyyy hh:mm';
     row.getCell('checkedInAt').numFmt = 'dd/mm/yyyy hh:mm';
+    row.getCell('motivation').alignment = { wrapText: true, vertical: 'top' };
     const status = row.getCell('status');
     status.font = { bold: true, color: { argb: r.checkedInAt ? TEAL : GREY } };
     status.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: r.checkedInAt ? TEAL_BG : GREY_BG } };
