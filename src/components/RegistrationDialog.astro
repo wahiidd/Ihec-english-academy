@@ -13,7 +13,7 @@ const levels = [...LEVEL_KEYS, 'other'] as const;
 // What the form asks for each event (levels offered, extra questions, required checkboxes).
 const config = Object.fromEntries(
   events
-    .filter((e) => e.registration)
+    .filter((e) => e.registration && !e.hidden)
     .map((e) => [e.slug, { levels: eventLevels(e), ...(e.form ?? {}), consents: e.form?.consents ?? [] }]),
 );
 const consentKeys = ['membership', 'certificate'] as const;

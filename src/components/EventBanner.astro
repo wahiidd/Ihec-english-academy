@@ -11,7 +11,7 @@ interface Props {
 const { lang } = Astro.props;
 const dict = t(lang).banner;
 const event = events
-  .filter((e) => e.registration && Date.parse(closesAt(e)) > Date.now())
+  .filter((e) => e.registration && !e.hidden && Date.parse(closesAt(e)) > Date.now())
   .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0];
 
 const when = event

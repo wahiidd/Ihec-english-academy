@@ -8,7 +8,7 @@ export const GET: APIRoute = async () => {
   try {
     const counts = await countsByEvent();
     const data = events
-      .filter((e) => e.registration)
+      .filter((e) => e.registration && !e.hidden)
       .map((e) => {
         const capacity = e.registration!.capacity;
         const remaining = Math.max(capacity - (counts.get(e.slug)?.taken ?? 0), 0);

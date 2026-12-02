@@ -5,6 +5,8 @@
  *   (default: the end of the day before the event, Tunis time).
  *   Registrations also close as soon as the capacity is reached.
  * - `showTime: false` displays the date only (for announcements without a public time).
+ * - `hidden: true` removes an event from the site (cards, banner, book, sign-ups) but keeps it
+ *   in the admin area with its registrations.
  */
 import { formatDate, type Lang } from '../i18n/utils';
 
@@ -16,6 +18,8 @@ export interface AcademyEvent {
   /** Optional end time (same day), shown as a time range. */
   endDate?: string;
   showTime?: boolean;
+  /** Taken off the public site; still listed in the admin area. */
+  hidden?: boolean;
   format: EventFormat;
   title: { en: string; fr: string };
   description?: { en: string; fr: string };
@@ -72,6 +76,7 @@ export const events: AcademyEvent[] = [
   },
   {
     slug: 'public-speaking-workshop-2026',
+    hidden: true,
     date: '2026-12-04T13:30:00+01:00',
     endDate: '2026-12-04T15:00:00+01:00',
     format: 'onsite',
@@ -110,7 +115,7 @@ export const eventTime = (e: AcademyEvent, lang: Lang) =>
 /** Events still to come (kept visible until the end of the event day). */
 export const upcomingEvents = (now = Date.now()) =>
   events
-    .filter((e) => Date.parse(e.endDate ?? e.date) + 4 * 3_600_000 >= now)
+    .filter((e) => !e.hidden && Date.parse(e.endDate ?? e.date) + 4 * 3_600_000 >= now)
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
 
 export const findEvent = (slug: string) => events.find((e) => e.slug === slug);
@@ -123,7 +128,7 @@ export const closesAt = (event: AcademyEvent): string => {
 };
 
 export const registrationOpen = (event: AcademyEvent, now = Date.now()) =>
-  Boolean(event.registration) && now < Date.parse(closesAt(event));
+  Boolean(event.registration) && !event.hidden && now < Date.parse(closesAt(event));
 
 export const LEVEL_KEYS = ['L1', 'L2', 'L3', 'M1', 'M2', 'Y1', 'Y2', 'Y3', 'MS'] as const;
 export type LevelKey = (typeof LEVEL_KEYS)[number];
