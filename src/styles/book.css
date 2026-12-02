@@ -2048,3 +2048,36 @@ html.bk-mobile .ledger div {
 .ev .speaker {
   margin-top: 6px;
 }
+
+/* ---------- Stamp: the amount stays on one line, centred ("−70 TND" is longer) ---------- */
+.stamp__amount {
+  white-space: nowrap;
+  text-align: center;
+}
+.stamp__amount--long {
+  font-size: 1.7rem;
+  letter-spacing: -0.01em;
+}
+html.bk-desktop .stamp__amount--long {
+  font-size: 1.55rem;
+}
+html.bk-mobile .stamp__amount--long {
+  font-size: 1.3rem;
+}
+
+/* Link to the IELTS page (registration page of the book) */
+.ielts-link {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #3f3d99;
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.ielts-link:hover {
+  color: #fff;
+  background: #2f2d80;
+}

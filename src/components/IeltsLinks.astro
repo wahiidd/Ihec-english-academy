@@ -1,0 +1,77 @@
+---
+/* Two colour-coded links to the IELTS page: preparation (teal) and exam registration (indigo). */
+import Icon from './Icon.astro';
+import { t, ieltsPath, type Lang } from '../i18n/utils';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const p = t(lang).ieltsPage;
+const base = ieltsPath(lang);
+---
+
+<div class="il">
+  <a class="il__link il__link--prep" href={`${base}#preparation`}>
+    <span class="il__icon" aria-hidden="true"><Icon name="courses" size={22} /></span>
+    <span><small>{p.prep.tag}</small>{p.prep.cta}</span>
+    <span aria-hidden="true">→</span>
+  </a>
+  <a class="il__link il__link--exam" href={`${base}#exam`}>
+    <span class="il__icon" aria-hidden="true"><Icon name="form" size={22} /></span>
+    <span><small>{p.exam.tag}</small>{p.exam.cta}</span>
+    <span aria-hidden="true">→</span>
+  </a>
+</div>
+
+<style>
+  .il {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0 0 2.5rem;
+  }
+  @media (min-width: 700px) {
+    .il {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .il__link {
+    --c: #1a7a72;
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1rem 1.2rem;
+    border-radius: 16px;
+    background: var(--c);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--c) 30%, transparent);
+    transition: transform 0.15s ease;
+  }
+  .il__link:hover {
+    color: #fff;
+    transform: translateY(-2px);
+  }
+  .il__link--exam {
+    --c: #3f3d99;
+  }
+  .il__link > span:nth-child(2) {
+    flex: 1;
+    display: grid;
+  }
+  .il__link small {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+  .il__icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: rgb(255 255 255 / 0.16);
+  }
+</style>

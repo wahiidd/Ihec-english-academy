@@ -1,0 +1,467 @@
+---
+/* Dedicated IELTS page: two colour-coded services — preparation (teal) and exam registration (indigo). */
+import Base from '../layouts/Base.astro';
+import Header from './Header.astro';
+import Footer from './Footer.astro';
+import Icon from './Icon.astro';
+import IeltsForm from './IeltsForm.astro';
+import { payment } from '../data/ielts';
+import { t, ieltsPath, otherLang, type Lang } from '../i18n/utils';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const d = t(lang);
+const p = d.ieltsPage;
+const bank = [
+  [p.exam.payHolder, payment.holder, false],
+  [p.exam.payBank, payment.bank, false],
+  ['RIB', payment.rib, true],
+  ['IBAN', payment.iban, true],
+  ['BIC', payment.bic, true],
+  [p.exam.payBranch, payment.branch, false],
+] as const;
+---
+
+<Base lang={lang} title={p.metaTitle} description={p.metaDescription} alternates={false}>
+  <a class="skip-link" href="#main">{d.nav.skip}</a>
+  <Header lang={lang} onHome={false} switchHref={ieltsPath(otherLang(lang))} />
+  <main id="main" class="ip">
+    <section class="ip-hero">
+      <div class="container">
+        <p class="kicker">{p.kicker}</p>
+        <h1>{p.title}</h1>
+        <p class="ip-hero__lead">{p.lead}</p>
+        <div class="ip-choice">
+          <a class="ip-card ip-card--prep" href="#preparation">
+            <span class="ip-card__tag">{p.prep.tag}</span>
+            <span class="ip-card__icon" aria-hidden="true"><Icon name="courses" size={26} /></span>
+            <span class="ip-card__title">{p.prep.cardTitle}</span>
+            <span class="ip-card__text">{p.prep.cardText}</span>
+            <span class="ip-card__cta">{p.prep.cta} <span aria-hidden="true">↓</span></span>
+          </a>
+          <a class="ip-card ip-card--exam" href="#exam">
+            <span class="ip-card__tag">{p.exam.tag}</span>
+            <span class="ip-card__icon" aria-hidden="true"><Icon name="form" size={26} /></span>
+            <span class="ip-card__title">{p.exam.cardTitle}</span>
+            <span class="ip-card__text">{p.exam.cardText}</span>
+            <span class="ip-card__cta">{p.exam.cta} <span aria-hidden="true">↓</span></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="ip-sec ip-sec--prep" id="preparation">
+      <div class="container ip-sec__grid">
+        <div class="ip-sec__info">
+          <span class="ip-tag">{p.prep.tag}</span>
+          <h2>{p.prep.title}</h2>
+          <p class="ip-sec__lead">{p.prep.lead}</p>
+          <ul class="ip-list">
+            {
+              d.pathway.prep.map((item) => (
+                <li>
+                  <Icon name="check" size={18} />
+                  <span>{item}</span>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="ip-note">{p.prep.note}</p>
+        </div>
+        <div>
+          <h3 class="ip-form-title">{p.prep.formTitle}</h3>
+          <p class="ip-form-lead">{p.prep.formLead}</p>
+          <IeltsForm kind="prep" lang={lang} />
+        </div>
+      </div>
+    </section>
+
+    <section class="ip-sec ip-sec--exam" id="exam">
+      <div class="container">
+        <div class="ip-sec__head">
+          <span class="ip-tag">{p.exam.tag}</span>
+          <h2>{p.exam.title}</h2>
+          <p class="ip-sec__lead">{p.exam.lead}</p>
+        </div>
+
+        <h3 class="ip-sub">{p.exam.stepsTitle}</h3>
+        <ol class="ip-steps">
+          {
+            p.exam.steps.map((s, i) => (
+              <li>
+                <span class="ip-steps__n">{i + 1}</span>
+                <strong>{s.title}</strong>
+                <span>{s.text}</span>
+              </li>
+            ))
+          }
+        </ol>
+
+        <div class="ip-pay" id="payment">
+          <div class="ip-pay__bank">
+            <h3>{p.exam.payTitle}</h3>
+            <p>{p.exam.payLead}</p>
+            <dl>
+              {
+                bank.map(([label, value, copy]) => (
+                  <div>
+                    <dt>{label}</dt>
+                    <dd>
+                      <span class:list={[copy && 'mono']}>{value}</span>
+                      {copy && (
+                        <button class="ip-copy" type="button" data-copy={value.replace(/\s/g, '')} data-copied={p.exam.copied}>
+                          {p.exam.copy}
+                        </button>
+                      )}
+                    </dd>
+                  </div>
+                ))
+              }
+            </dl>
+          </div>
+          <div class="ip-pay__receipt">
+            <span class="ip-pay__icon" aria-hidden="true"><Icon name="mail" size={26} /></span>
+            <p class="ip-pay__label">{p.exam.receiptTitle}</p>
+            <a class="ip-pay__mail" href={`mailto:${payment.receiptTo}?subject=${encodeURIComponent('IELTS — reçu de paiement')}`}>{payment.receiptTo}</a>
+            <p class="ip-pay__text">{p.exam.receiptText}</p>
+          </div>
+        </div>
+
+        <h3 class="ip-form-title">{p.exam.formTitle}</h3>
+        <p class="ip-form-lead">{p.exam.formLead}</p>
+        <IeltsForm kind="exam" lang={lang} />
+      </div>
+    </section>
+  </main>
+  <Footer lang={lang} />
+</Base>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy!);
+        const label = b.textContent;
+        b.textContent = b.dataset.copied!;
+        setTimeout(() => (b.textContent = label), 1600);
+      } catch {
+        /* clipboard unavailable: the value stays selectable */
+      }
+    }),
+  );
+</script>
+
+<style>
+  .ip {
+    --prep: #1a7a72;
+    --prep-bg: #e8f6f4;
+    --exam: #3f3d99;
+    --exam-bg: #efeefa;
+  }
+  .ip-hero {
+    padding-block: clamp(2.5rem, 6vw, 4.5rem) clamp(2rem, 5vw, 3rem);
+    background:
+      radial-gradient(36rem 22rem at 0% 0%, rgb(43 165 155 / 0.12), transparent 70%),
+      radial-gradient(36rem 22rem at 100% 0%, rgb(63 61 153 / 0.12), transparent 70%),
+      var(--bg-soft);
+  }
+  .ip-hero h1 {
+    max-width: 18ch;
+  }
+  .ip-hero__lead {
+    max-width: 60ch;
+    margin-top: 1rem;
+    font-size: 1.08rem;
+    color: var(--muted);
+  }
+  .ip-choice {
+    display: grid;
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+  @media (min-width: 760px) {
+    .ip-choice {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .ip-card {
+    --c: var(--prep);
+    --c-bg: var(--prep-bg);
+    position: relative;
+    display: grid;
+    gap: 0.5rem;
+    padding: 1.5rem;
+    border-radius: var(--radius-lg);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-top: 6px solid var(--c);
+    box-shadow: var(--shadow);
+    color: var(--ink);
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .ip-card:hover {
+    transform: translateY(-3px);
+    color: var(--ink);
+    box-shadow: 0 12px 32px rgb(15 42 92 / 0.14);
+  }
+  .ip-card--exam {
+    --c: var(--exam);
+    --c-bg: var(--exam-bg);
+  }
+  .ip-tag {
+    background: #fff !important;
+    box-shadow: inset 0 0 0 1px var(--c);
+  }
+  .ip-card__tag,
+  .ip-tag {
+    justify-self: start;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    background: var(--c-bg);
+    color: var(--c);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .ip-card__icon {
+    position: absolute;
+    top: 1.25rem;
+    right: 1.25rem;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--c);
+    color: #fff;
+  }
+  .ip-card__title {
+    margin-top: 0.25rem;
+    font: 700 1.4rem/1.2 var(--font-serif);
+    color: var(--navy);
+  }
+  .ip-card__text {
+    color: var(--muted);
+  }
+  .ip-card__cta {
+    margin-top: 0.5rem;
+    font-weight: 700;
+    color: var(--c);
+  }
+
+  .ip-sec {
+    --c: var(--prep);
+    --c-bg: var(--prep-bg);
+    padding-block: clamp(3rem, 7vw, 5rem);
+    background: linear-gradient(180deg, var(--c-bg), #fff 55%);
+    border-top: 6px solid var(--c);
+    scroll-margin-top: var(--header-h);
+  }
+  .ip-sec--exam {
+    --c: var(--exam);
+    --c-bg: var(--exam-bg);
+  }
+  .ip-sec__grid {
+    display: grid;
+    gap: 2.5rem;
+  }
+  @media (min-width: 980px) {
+    .ip-sec__grid {
+      grid-template-columns: 0.9fr 1.1fr;
+      align-items: start;
+    }
+    .ip-sec__info {
+      position: sticky;
+      top: calc(var(--header-h) + 1.5rem);
+    }
+  }
+  .ip-sec h2 {
+    margin-top: 0.75rem;
+  }
+  .ip-sec__head {
+    max-width: 760px;
+  }
+  .ip-sec__lead {
+    margin-top: 0.9rem;
+    color: var(--muted);
+    font-size: 1.05rem;
+  }
+  .ip-list {
+    display: grid;
+    gap: 0.6rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ip-list li {
+    display: flex;
+    gap: 0.6rem;
+  }
+  .ip-list :global(svg) {
+    flex-shrink: 0;
+    margin-top: 0.2rem;
+    color: var(--c);
+  }
+  .ip-note {
+    margin-top: 1.25rem;
+    padding: 0.8rem 1rem;
+    border-left: 3px solid var(--c);
+    background: var(--c-bg);
+    font-size: 0.92rem;
+    font-style: italic;
+    color: var(--muted);
+  }
+  .ip-form-title {
+    font-size: 1.45rem;
+  }
+  .ip-form-lead {
+    margin: 0.4rem 0 1rem;
+    color: var(--muted);
+  }
+  .ip-sub {
+    margin-top: 2.25rem;
+    font-size: 1.2rem;
+  }
+  .ip-steps {
+    display: grid;
+    gap: 1rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: none;
+  }
+  @media (min-width: 760px) {
+    .ip-steps {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+  .ip-steps li {
+    display: grid;
+    gap: 0.35rem;
+    align-content: start;
+    padding: 1.1rem;
+    border-radius: var(--radius);
+    background: #fff;
+    border: 1px solid var(--line);
+  }
+  .ip-steps__n {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--c);
+    color: #fff;
+    font-weight: 700;
+  }
+  .ip-steps strong {
+    color: var(--navy);
+  }
+  .ip-steps li > span:last-child {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .ip-pay {
+    display: grid;
+    gap: 1rem;
+    margin: 2rem 0 3rem;
+    scroll-margin-top: calc(var(--header-h) + 1rem);
+  }
+  @media (min-width: 900px) {
+    .ip-pay {
+      grid-template-columns: 1.4fr 1fr;
+    }
+  }
+  .ip-pay__bank,
+  .ip-pay__receipt {
+    padding: 1.5rem;
+    border-radius: var(--radius-lg);
+  }
+  .ip-pay__bank {
+    background: #fff;
+    border: 2px solid var(--c);
+  }
+  .ip-pay__bank h3 {
+    font-size: 1.3rem;
+  }
+  .ip-pay__bank > p {
+    margin: 0.35rem 0 0.75rem;
+    color: var(--muted);
+  }
+  .ip-pay__bank dl {
+    margin: 0;
+  }
+  .ip-pay__bank dl > div {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.6rem 0;
+    border-bottom: 1px dashed var(--line);
+  }
+  .ip-pay__bank dt {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ip-pay__bank dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin: 0;
+    font-weight: 600;
+    color: var(--navy);
+  }
+  .mono {
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 1.02rem;
+    letter-spacing: 0.03em;
+  }
+  .ip-copy {
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--c);
+    border-radius: 999px;
+    background: var(--c-bg);
+    color: var(--c);
+    font: 600 0.78rem var(--font-sans);
+    cursor: pointer;
+  }
+  .ip-pay__receipt {
+    display: grid;
+    align-content: center;
+    gap: 0.5rem;
+    background: var(--c);
+    color: #fff;
+  }
+  .ip-pay__icon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.15);
+  }
+  .ip-pay__label {
+    font-weight: 600;
+  }
+  .ip-pay__mail {
+    font: 700 clamp(1.1rem, 2.4vw, 1.45rem) var(--font-sans);
+    color: #fff;
+    word-break: break-all;
+  }
+  .ip-pay__mail:hover {
+    color: #fff;
+  }
+  .ip-pay__text {
+    font-size: 0.92rem;
+    color: rgb(255 255 255 / 0.85);
+  }
+</style>

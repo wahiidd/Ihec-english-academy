@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import IeltsLinks from './IeltsLinks.astro';
 import { t, type Lang } from '../i18n/utils';
 
 interface Props {
@@ -46,6 +47,7 @@ const dict = t(lang).pathway;
       </ul>
       <p class="prep__note">{dict.prepNote}</p>
     </div>
+    <div class="pathway-links"><IeltsLinks lang={lang} /></div>
   </div>
 </section>
 
@@ -170,5 +172,11 @@ const dict = t(lang).pathway;
     font-size: 0.92rem;
     font-style: italic;
     color: var(--muted);
+  }
+  .pathway-links {
+    margin-top: 2.5rem;
+  }
+  .pathway-links :global(.il) {
+    margin-bottom: 0;
   }
 </style>

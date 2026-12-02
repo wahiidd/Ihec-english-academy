@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import IeltsLinks from './IeltsLinks.astro';
 import { site } from '../config/site';
 import { t, type Lang } from '../i18n/utils';
 
@@ -17,6 +18,8 @@ const dict = t(lang).registration;
       <p class="kicker">{dict.kicker}</p>
       <h2>{dict.title}</h2>
     </div>
+
+    <IeltsLinks lang={lang} />
 
     <div class="reg-grid">
       <div class="topics">

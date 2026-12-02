@@ -65,3 +65,24 @@ begin
   return query select 'ok'::text, p_code, p_capacity - v_taken - 1;
 end;
 $$;
+
+-- IELTS page (Dec. 2026): exam registrations (British Council fields) and
+-- preparation-course sign-ups. One request per e-mail and per kind; a second
+-- submission updates the first.
+create table if not exists ielts_requests (
+  id                  uuid primary key default gen_random_uuid(),
+  kind                text        not null check (kind in ('exam', 'prep')),
+  ref                 text        not null unique,
+  first_name          text        not null,
+  last_name           text        not null,
+  email               text        not null,
+  phone               text        not null,
+  lang                text        not null default 'fr',
+  data                jsonb       not null default '{}'::jsonb,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now(),
+  -- Exam: when the payment receipt was received (set from the admin).
+  payment_received_at timestamptz
+);
+create unique index if not exists ielts_requests_kind_email_key on ielts_requests (kind, lower(email));
+alter table ielts_requests enable row level security;

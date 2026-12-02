@@ -18,6 +18,7 @@ const { title, loggedIn = false } = Astro.props;
       loggedIn && (
         <nav class="admin-bar__nav">
           <a href="/admin">Inscriptions</a>
+          <a href="/admin/ielts">IELTS</a>
           <a href="/admin/scan">Scanner</a>
           <form method="post" action="/api/admin/login">
             <button name="action" value="logout">Déconnexion</button>

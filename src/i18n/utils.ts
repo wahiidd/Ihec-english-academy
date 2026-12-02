@@ -13,6 +13,8 @@ export const homePath = (lang: Lang) => (lang === 'en' ? '/' : '/fr/');
 
 export const bookPath = (lang: Lang) => (lang === 'en' ? '/book/' : '/fr/book/');
 
+export const ieltsPath = (lang: Lang) => (lang === 'en' ? '/ielts/' : '/fr/ielts/');
+
 export const otherLang = (lang: Lang): Lang => (lang === 'en' ? 'fr' : 'en');
 
 export const locale = (lang: Lang) => (lang === 'fr' ? 'fr-FR' : 'en-GB');

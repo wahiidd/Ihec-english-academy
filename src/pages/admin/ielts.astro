@@ -1,0 +1,444 @@
+---
+/* Admin — IELTS: exam registrations (British Council fields, payment follow-up) and preparation sign-ups. */
+import AdminShell from '../../components/AdminShell.astro';
+import { isAdmin } from '../../lib/server/auth';
+import { countIeltsRequests } from '../../lib/server/ielts-db';
+import { ieltsSheet, type IeltsRow } from '../../lib/server/ielts-admin';
+import { payment } from '../../data/ielts';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+if (!isAdmin(Astro.cookies)) return Astro.redirect('/admin?next=/admin/ielts');
+
+const kind = Astro.url.searchParams.get('kind') === 'prep' ? 'prep' : 'exam';
+let rows: IeltsRow[] = [];
+let counts: Awaited<ReturnType<typeof countIeltsRequests>> = {};
+let dbError = false;
+try {
+  [rows, counts] = await Promise.all([ieltsSheet(kind), countIeltsRequests()]);
+} catch (err) {
+  console.error('admin ielts: database error', err);
+  dbError = true;
+}
+const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
+---
+
+<AdminShell title="IELTS" loggedIn>
+  <div class:list={['ia', `ia--${kind}`]} data-ia data-kind={kind}>
+    <nav class="ia-tabs" aria-label="IELTS">
+      <a class:list={['ia-tab ia-tab--exam', kind === 'exam' && 'is-active']} href="/admin/ielts?kind=exam" aria-current={kind === 'exam' ? 'page' : undefined}>
+        <strong>Inscriptions à l’examen</strong>
+        <span>{counts.exam?.n ?? 0} inscrits · {counts.exam?.paid ?? 0} paiements reçus</span>
+      </a>
+      <a class:list={['ia-tab ia-tab--prep', kind === 'prep' && 'is-active']} href="/admin/ielts?kind=prep" aria-current={kind === 'prep' ? 'page' : undefined}>
+        <strong>Préparation</strong>
+        <span>{counts.prep?.n ?? 0} inscrits</span>
+      </a>
+    </nav>
+
+    {dbError && <p class="ia-warn">Impossible de joindre la base de données.</p>}
+
+    <header class="ia-head">
+      <div>
+        <h1>{kind === 'exam' ? 'Examen IELTS — inscriptions' : 'Préparation IELTS — inscriptions'}</h1>
+        <p>
+          {
+            kind === 'exam'
+              ? `Les candidats paient par virement au British Council puis envoient leur reçu à ${payment.receiptTo}. Cochez « Reçu » dès qu’il arrive.`
+              : 'Formulaire court de la page IELTS. Recontactez les inscrits avec le calendrier.'
+          }
+        </p>
+      </div>
+      <div class="ia-exports">
+        {
+          kind === 'exam' && (
+            <>
+              <a class="btn btn--primary" href="/api/admin/ielts-export?kind=exam&format=csv&paid=1">Fichier British Council — payés</a>
+              <a class="btn btn--ghost" href="/api/admin/ielts-export?kind=exam&format=csv">Fichier British Council — tous</a>
+            </>
+          )
+        }
+        <a class="btn btn--ghost" href={`/api/admin/ielts-export?kind=${kind}`}>Excel</a>
+      </div>
+    </header>
+
+    <div class="ia-toolbar">
+      <input class="ia-search" type="search" placeholder="Rechercher un nom, un e-mail, une référence…" aria-label="Rechercher" data-search />
+      {
+        kind === 'exam' && (
+          <div class="ia-filters" role="group" aria-label="Filtrer">
+            <button type="button" data-filter="all" aria-pressed="true">Tous</button>
+            <button type="button" data-filter="paid" aria-pressed="false">Paiement reçu</button>
+            <button type="button" data-filter="unpaid" aria-pressed="false">En attente</button>
+          </div>
+        )
+      }
+      <span class="ia-count" data-count></span>
+    </div>
+
+    <div class="ia-table-wrap">
+      <table class="ia-table">
+        <thead>
+          <tr>
+            <th>Réf.</th>
+            <th>Nom</th>
+            {kind === 'exam' ? <><th>Module</th><th>Pièce d’identité</th></> : <><th>Niveau · spécialité</th><th>Test visé</th></>}
+            <th>Contact</th>
+            <th>Inscrit le</th>
+            {kind === 'exam' && <th>Paiement</th>}
+            <th class="sr">Actions</th>
+          </tr>
+        </thead>
+        <tbody data-rows></tbody>
+      </table>
+      <p class="ia-empty" data-empty hidden>Aucune inscription pour l’instant.</p>
+    </div>
+    <script type="application/json" data-initial set:html={json(rows)} />
+  </div>
+</AdminShell>
+
+<script>
+  type Row = {
+    ref: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    createdAt: string;
+    updatedAt: string;
+    paymentAt: string | null;
+    data: Record<string, string>;
+    summary: [string, string][];
+  };
+  const root = document.querySelector<HTMLElement>('[data-ia]')!;
+  const kind = root.dataset.kind as 'exam' | 'prep';
+  let rows: Row[] = JSON.parse(root.querySelector('[data-initial]')!.textContent!);
+  let query = '';
+  let filter: 'all' | 'paid' | 'unpaid' = 'all';
+  const open = new Set<string>();
+  const tbody = root.querySelector<HTMLElement>('[data-rows]')!;
+  const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Tunis' });
+  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  };
+  const cell = (...lines: (string | undefined)[]) => {
+    const td = el('td');
+    lines.filter(Boolean).forEach((l, i) => td.append(i === 0 ? el('span', '', l) : el('small', 'ia-sub', l)));
+    return td;
+  };
+
+  const render = () => {
+    const q = norm(query.trim());
+    const list = rows.filter(
+      (r) =>
+        (!q || norm(`${r.ref} ${r.firstName} ${r.lastName} ${r.email} ${r.phone} ${Object.values(r.data).join(' ')}`).includes(q)) &&
+        (filter === 'all' || (filter === 'paid' ? r.paymentAt : !r.paymentAt)),
+    );
+    root.querySelector('[data-count]')!.textContent = `${list.length} / ${rows.length}`;
+    root.querySelector<HTMLElement>('[data-empty]')!.hidden = rows.length > 0;
+    const cols = kind === 'exam' ? 8 : 7;
+    tbody.replaceChildren(
+      ...list.flatMap((r) => {
+        const tr = el('tr');
+        tr.append(el('td', 'ia-ref', r.ref));
+        const name = el('td');
+        name.append(el('strong', '', `${r.firstName} ${r.lastName}`));
+        tr.append(name);
+        if (kind === 'exam') {
+          tr.append(cell(r.data.module), cell(r.data.idType === 'Passport' ? 'Passeport' : 'CIN', r.data.idNumber));
+        } else {
+          const lvl = r.summary.find(([l]) => l === 'Niveau académique')?.[1];
+          const mod = r.summary.find(([l]) => l === 'Quel test préparez-vous ?')?.[1];
+          tr.append(cell(lvl, r.data.specialisation), cell(mod, r.data.when));
+        }
+        const contact = el('td');
+        const mail = el('a', '', r.email);
+        mail.href = `mailto:${r.email}`;
+        const tel = el('a', 'ia-sub', r.phone);
+        tel.href = `tel:${r.phone.replace(/\s/g, '')}`;
+        contact.append(mail, el('br'), tel);
+        tr.append(contact, cell(fmt.format(new Date(r.createdAt)), r.updatedAt !== r.createdAt ? `modifié le ${fmt.format(new Date(r.updatedAt))}` : undefined));
+        if (kind === 'exam') {
+          const td = el('td');
+          const b = el('button', r.paymentAt ? 'ia-pay is-paid' : 'ia-pay', r.paymentAt ? `✓ Reçu · ${fmt.format(new Date(r.paymentAt)).slice(0, 10)}` : 'Marquer reçu');
+          b.type = 'button';
+          b.dataset.pay = r.ref;
+          b.title = r.paymentAt ? 'Annuler (reçu non reçu)' : 'Le reçu de paiement est arrivé';
+          td.append(b);
+          tr.append(td);
+        }
+        const actions = el('td', 'ia-actions');
+        const more = el('button', 'ia-btn', open.has(r.ref) ? 'Masquer' : 'Détails');
+        more.type = 'button';
+        more.dataset.more = r.ref;
+        const del = el('button', 'ia-btn ia-btn--danger', 'Supprimer');
+        del.type = 'button';
+        del.dataset.del = r.ref;
+        actions.append(more, del);
+        tr.append(actions);
+        if (!open.has(r.ref)) return [tr];
+        const detail = el('tr', 'ia-detail');
+        const td = el('td');
+        td.colSpan = cols;
+        const dl = el('dl');
+        r.summary.forEach(([l, v]) => {
+          const div = el('div');
+          div.append(el('dt', '', l), el('dd', '', v));
+          dl.append(div);
+        });
+        td.append(dl);
+        detail.append(td);
+        return [tr, detail];
+      }),
+    );
+  };
+  render();
+
+  root.querySelector<HTMLInputElement>('[data-search]')!.addEventListener('input', (e) => {
+    query = (e.target as HTMLInputElement).value;
+    render();
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((b) =>
+    b.addEventListener('click', () => {
+      filter = b.dataset.filter as typeof filter;
+      root.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      render();
+    }),
+  );
+
+  const post = (body: unknown) =>
+    fetch('/api/admin/ielts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+
+  tbody.addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const btn = t.closest<HTMLButtonElement>('button');
+    if (!btn) return;
+    if (btn.dataset.more) {
+      open.has(btn.dataset.more) ? open.delete(btn.dataset.more) : open.add(btn.dataset.more);
+      return render();
+    }
+    if (btn.dataset.pay) {
+      const r = rows.find((x) => x.ref === btn.dataset.pay)!;
+      btn.disabled = true;
+      const res = await post({ action: 'payment', ref: r.ref, received: !r.paymentAt });
+      if (res.status === 'ok') r.paymentAt = res.row.paymentAt;
+      return render();
+    }
+    if (btn.dataset.del) {
+      const r = rows.find((x) => x.ref === btn.dataset.del)!;
+      if (!confirm(`Supprimer l’inscription de ${r.firstName} ${r.lastName} (${r.ref}) ? Cette action est définitive.`)) return;
+      const res = await post({ action: 'delete', ref: r.ref });
+      if (res.status === 'ok') rows = rows.filter((x) => x.ref !== r.ref);
+      render();
+    }
+  });
+</script>
+
+<style is:global>
+  .ia {
+    --c: #3f3d99;
+    --c-bg: #efeefa;
+    display: grid;
+    gap: 1.25rem;
+  }
+  .ia--prep {
+    --c: #1a7a72;
+    --c-bg: #e8f6f4;
+  }
+  .ia-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ia-tab {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.7rem 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    border-top: 4px solid #3f3d99;
+    background: #fff;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .ia-tab--prep {
+    border-top-color: #1a7a72;
+  }
+  .ia-tab span {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .ia-tab.is-active {
+    box-shadow: 0 0 0 2px var(--c);
+  }
+  .ia-warn {
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    background: #fdecea;
+    color: #8a1c13;
+  }
+  .ia-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: flex-end;
+  }
+  .ia-head h1 {
+    font-size: 1.6rem;
+  }
+  .ia-head p {
+    max-width: 62ch;
+    margin-top: 0.35rem;
+    color: var(--muted);
+  }
+  .ia-exports {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ia-exports .btn {
+    min-height: 42px;
+    padding: 0.5rem 1rem;
+    font-size: 0.88rem;
+  }
+  .ia-exports .btn--primary {
+    background: var(--c);
+  }
+  .ia-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+  }
+  .ia-search {
+    flex: 1 1 280px;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 1px solid #c3d2e1;
+    border-radius: 10px;
+    font: 500 0.95rem var(--font-sans);
+  }
+  .ia-filters {
+    display: flex;
+    gap: 0.35rem;
+  }
+  .ia-filters button {
+    min-height: 40px;
+    padding: 0 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    font: 600 0.85rem var(--font-sans);
+    color: var(--navy);
+    cursor: pointer;
+  }
+  .ia-filters button[aria-pressed='true'] {
+    background: var(--c);
+    border-color: var(--c);
+    color: #fff;
+  }
+  .ia-count {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .ia-table-wrap {
+    overflow-x: auto;
+    border-radius: 14px;
+    background: #fff;
+    border: 1px solid var(--line);
+  }
+  .ia-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  .ia-table th {
+    padding: 0.7rem 0.8rem;
+    background: var(--c);
+    color: #fff;
+    text-align: left;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .ia-table td {
+    padding: 0.7rem 0.8rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .ia-table .sr {
+    font-size: 0;
+  }
+  .ia-ref {
+    font-family: ui-monospace, Menlo, monospace;
+    color: var(--c);
+    font-weight: 700;
+  }
+  .ia-sub {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .ia-pay {
+    min-height: 34px;
+    padding: 0 0.8rem;
+    border: 1px dashed #9aa7bb;
+    border-radius: 999px;
+    background: #fff;
+    font: 600 0.8rem var(--font-sans);
+    color: var(--navy);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .ia-pay.is-paid {
+    border: 1px solid #1a7a72;
+    background: #e3f4f2;
+    color: #1a7a72;
+  }
+  .ia-actions {
+    white-space: nowrap;
+  }
+  .ia-btn {
+    min-height: 32px;
+    margin: 0 0.25rem 0.25rem 0;
+    padding: 0 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    font: 600 0.8rem var(--font-sans);
+    color: var(--navy);
+    cursor: pointer;
+  }
+  .ia-btn--danger {
+    color: #b42318;
+  }
+  .ia-detail td {
+    background: var(--c-bg);
+  }
+  .ia-detail dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.5rem 1.25rem;
+    margin: 0;
+  }
+  .ia-detail dt {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .ia-detail dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--navy);
+    white-space: pre-line;
+  }
+  .ia-empty {
+    padding: 2rem;
+    text-align: center;
+    color: var(--muted);
+  }
+</style>

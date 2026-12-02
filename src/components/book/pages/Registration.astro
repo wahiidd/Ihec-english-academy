@@ -2,14 +2,15 @@
 import Page from '../Page.astro';
 import Icon from '../../Icon.astro';
 import { site } from '../../../config/site';
-import { t, type Lang } from '../../../i18n/utils';
+import { t, ieltsPath, type Lang } from '../../../i18n/utils';
 
 interface Props {
   lang: Lang;
   meta: { index: number; id?: string; head?: string };
 }
 const { lang, meta } = Astro.props;
-const r = t(lang).registration;
+const d = t(lang);
+const r = d.registration;
 ---
 
 <Page {...meta} variant="paper">
@@ -19,6 +20,7 @@ const r = t(lang).registration;
   <ul class="bullets">
     {r.topics.map((topic, n) => <li class="rise" style={`--d: ${Math.min(n + 3, 8)}`}>{topic}</li>)}
   </ul>
+  <a class="ielts-link rise" style="--d: 8" href={ieltsPath(lang)}>{d.ieltsPage.cta} →</a>
   <div class="contact-card rise" style="--d: 9">
     <span class="contact-card__icon" aria-hidden="true"><Icon name="mail" size={22} /></span>
     <div>

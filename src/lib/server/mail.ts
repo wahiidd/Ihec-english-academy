@@ -8,7 +8,7 @@ import { ticketUrl } from './tickets';
 
 let transport: nodemailer.Transporter | undefined;
 
-const mailer = () => {
+export const mailer = () => {
   if (!SMTP_USER || !SMTP_PASS) throw new Error('SMTP_USER / SMTP_PASS are not set');
   transport ??= nodemailer.createTransport({
     host: SMTP_HOST,
@@ -54,5 +54,27 @@ export const sendTicket = async (p: {
     attachments: [
       { filename: ticketFileName(p.event, p.lang), content: Buffer.from(pdf), contentType: 'application/pdf' },
     ],
+  });
+};
+
+export const sendIeltsConfirmation = async (p: {
+  site: URL;
+  to: string;
+  name: string;
+  kind: import('../../data/ielts').IeltsKind;
+  lang: Lang;
+  ref: string;
+  data: Record<string, string>;
+  updated: boolean;
+}) => {
+  const { ieltsEmail } = await import('./ielts-email');
+  const { subject, html, text } = ieltsEmail({ ...p, logoUrl: new URL('/images/logo-full.png', p.site).href });
+  await mailer().sendMail({
+    from: MAIL_FROM || `IHEC English Academy <${SMTP_USER}>`,
+    to: `${p.name} <${p.to}>`,
+    subject,
+    html,
+    text,
+    headers: { 'X-Entity-Ref-ID': `ielts-${p.ref}` },
   });
 };

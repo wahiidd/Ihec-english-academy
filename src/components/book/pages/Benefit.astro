@@ -14,7 +14,7 @@ const r = d.registration;
 <Page {...meta} variant="grid" class="benefit-page">
   <p class="kicker-sm ink" style="--d: 0">{r.benefitKicker}</p>
   <div class="stamp rise" style="--d: 1">
-    <span class="stamp__amount">{r.benefitAmount}</span>
+    <span class:list={["stamp__amount", r.benefitAmount.length > 6 && "stamp__amount--long"]}>{r.benefitAmount}</span>
     <span class="stamp__label">IELTS</span>
   </div>
   <p class="note note--lg benefit-page__save ink" style="--d: 2">{d.sketch.save}</p>

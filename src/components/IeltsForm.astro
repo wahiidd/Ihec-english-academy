@@ -1,0 +1,431 @@
+---
+/* IELTS registration form (exam or preparation), built from the field definitions in src/data/ielts.ts. */
+import Icon from './Icon.astro';
+import { countries, groupsFor, payment, type IeltsKind } from '../data/ielts';
+import { t, type Lang } from '../i18n/utils';
+
+interface Props {
+  kind: IeltsKind;
+  lang: Lang;
+}
+
+const { kind, lang } = Astro.props;
+const f = t(lang).ieltsPage.form;
+const groups = groupsFor(kind);
+const id = (key: string) => `${kind}-${key}`;
+// What the browser needs to show/hide and check the fields.
+const spec = groups.flatMap((g) =>
+  g.fields.map((x) => ({ key: x.key, type: x.type, required: x.required, when: x.when, minor: x.minor, options: x.options?.map((o) => o.value) })),
+);
+const texts = { ...f, receiptTo: payment.receiptTo };
+---
+
+<div class:list={['iform-wrap', `iform-wrap--${kind}`]}>
+  <form class="iform" data-ielts-form data-kind={kind} data-lang={lang} novalidate>
+    <script type="application/json" data-spec set:html={JSON.stringify(spec)} />
+    <input type="hidden" name="kind" value={kind} />
+    <input type="hidden" name="lang" value={lang} />
+    <div class="hp" aria-hidden="true">
+      <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+    </div>
+    {kind === 'exam' && <datalist id="ielts-countries">{countries.map((c) => <option value={c} />)}</datalist>}
+
+    {
+      groups.map((g) => (
+        <fieldset class="iform__group" data-group={g.id} hidden={g.id === 'guardian'}>
+          <legend>{g.title[lang]}</legend>
+          {g.intro && <p class="iform__intro">{g.intro[lang]}</p>}
+          <div class="iform__grid">
+            {g.fields.map((x) => (
+              <div
+                class:list={['ifield', x.half && 'ifield--half', x.type === 'checkbox' && 'ifield--check']}
+                data-field={x.key}
+                hidden={Boolean(x.when || x.minor)}
+              >
+                {x.type === 'checkbox' ? (
+                  <label class="icheck">
+                    <input type="checkbox" name={x.key} id={id(x.key)} />
+                    <span>{x.label[lang]}</span>
+                  </label>
+                ) : (
+                  <>
+                    <label for={id(x.key)}>
+                      {x.label[lang]}
+                      {x.required ? (
+                        <span class="ifield__req" aria-label={f.required}> *</span>
+                      ) : (
+                        <em class="ifield__opt"> ({f.optional})</em>
+                      )}
+                    </label>
+                    {x.type === 'select' ? (
+                      <select name={x.key} id={id(x.key)}>
+                        <option value="" selected={!x.initial}>{f.choose}</option>
+                        {x.options!.map((o) => (
+                          <option value={o.value} selected={o.value === x.initial}>{o.label[lang]}</option>
+                        ))}
+                      </select>
+                    ) : x.type === 'textarea' ? (
+                      <textarea name={x.key} id={id(x.key)} rows="3" maxlength={x.max} />
+                    ) : (
+                      <input
+                        name={x.key}
+                        id={id(x.key)}
+                        type={x.type}
+                        value={x.initial}
+                        maxlength={x.max}
+                        list={x.list ? 'ielts-countries' : undefined}
+                        inputmode={x.type === 'tel' ? 'tel' : x.type === 'email' ? 'email' : undefined}
+                        autocomplete={
+                          { firstName: 'given-name', lastName: 'family-name', email: 'email', mobile: 'tel', phone: 'tel', address1: 'address-line1', address2: 'address-line2', city: 'address-level2', zip: 'postal-code', dob: 'bday' }[x.key] ?? 'off'
+                        }
+                        placeholder={x.type === 'tel' ? '+216 20 123 456' : undefined}
+                      />
+                    )}
+                  </>
+                )}
+                {x.hint && <small class="ifield__hint">{x.hint[lang]}</small>}
+                <small class="ifield__error">{f.invalid}</small>
+              </div>
+            ))}
+          </div>
+        </fieldset>
+      ))
+    }
+
+    <p class="iform__alert" data-alert role="alert" hidden></p>
+    <button class="btn iform__submit" type="submit" data-submit>
+      <span data-submit-label>{f.submit}</span>
+    </button>
+  </form>
+
+  <div class="iform__done" data-done hidden tabindex="-1">
+    <span class="iform__check" aria-hidden="true"><Icon name="check" size={30} /></span>
+    <h3 data-done-title></h3>
+    <p data-done-text></p>
+    {kind === 'exam' && <p class="iform__next" data-done-next></p>}
+    <button class="btn btn--ghost" type="button" data-again>{f.again}</button>
+  </div>
+</div>
+
+<script define:vars={{ texts }}>
+  document.querySelectorAll('[data-ielts-form]').forEach((form) => {
+    if (form.dataset.ready) return;
+    form.dataset.ready = '1';
+    const spec = JSON.parse(form.querySelector('[data-spec]').textContent);
+    const wrap = form.parentElement;
+    const done = wrap.querySelector('[data-done]');
+    const alertBox = form.querySelector('[data-alert]');
+    const submit = form.querySelector('[data-submit]');
+    const label = form.querySelector('[data-submit-label]');
+    const el = (key) => form.elements[key];
+    const box = (key) => form.querySelector(`[data-field="${key}"]`);
+
+    const isMinor = (dob) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob || '');
+      return m ? Date.UTC(+m[1] + 18, +m[2] - 1, +m[3]) > Date.now() : false;
+    };
+    const value = (key) => {
+      const i = el(key);
+      return i ? (i.type === 'checkbox' ? (i.checked ? 'yes' : '') : i.value.trim()) : '';
+    };
+    const active = (s) => (!s.when || s.when.in.includes(value(s.when.field))) && (!s.minor || isMinor(value('dob')));
+
+    // Show only the fields that apply (passport expiry, "other" answers, guardian for minors).
+    const sync = () => {
+      spec.forEach((s) => {
+        const on = active(s);
+        box(s.key).hidden = !on;
+        el(s.key).disabled = !on;
+      });
+      const guardian = form.querySelector('[data-group="guardian"]');
+      if (guardian) guardian.hidden = !isMinor(value('dob'));
+    };
+    sync();
+    form.addEventListener('change', sync);
+
+    const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const PHONE = /^\+?[\d\s().-]{8,20}$/;
+    const check = (s) => {
+      if (!active(s)) return true;
+      const v = value(s.key);
+      if (!v) return !s.required;
+      if (s.type === 'email') return EMAIL.test(v);
+      if (s.type === 'tel') return PHONE.test(v);
+      if (s.type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(v);
+      if (s.type === 'select') return s.options.includes(v);
+      return true;
+    };
+    const mark = (key, bad) => {
+      box(key)?.classList.toggle('has-error', bad);
+      el(key)?.setAttribute('aria-invalid', String(bad));
+    };
+    form.addEventListener('input', (e) => e.target.name && mark(e.target.name, false));
+    form.addEventListener('change', (e) => e.target.name && box(e.target.name)?.classList.contains('has-error') && mark(e.target.name, !check(spec.find((s) => s.key === e.target.name) ?? {})));
+
+    const showErrors = (keys) => {
+      spec.forEach((s) => mark(s.key, keys.includes(s.key)));
+      if (keys.length) {
+        alertBox.textContent = texts.fix;
+        alertBox.hidden = false;
+        const first = el(keys[0]);
+        first?.focus();
+        first?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.hidden = true;
+      const bad = spec.filter((s) => !check(s)).map((s) => s.key);
+      if (bad.length) return showErrors(bad);
+
+      const data = Object.fromEntries(new FormData(form));
+      submit.disabled = true;
+      label.textContent = texts.sending;
+      try {
+        const res = await fetch('/api/ielts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        const body = await res.json().catch(() => ({}));
+        if (body.status === 'invalid' && body.fields) return showErrors(body.fields);
+        if (body.status === 'ok' || body.status === 'updated') {
+          done.querySelector('[data-done-title]').textContent = body.status === 'ok' ? texts.doneTitle : texts.updatedTitle;
+          done.querySelector('[data-done-text]').textContent = (body.emailSent ? texts.doneText : texts.noEmail)
+            .replace('{email}', value('email'))
+            .replace('{ref}', body.ref);
+          const next = done.querySelector('[data-done-next]');
+          if (next) next.textContent = texts.examNext.replace('{to}', texts.receiptTo);
+          form.hidden = true;
+          done.hidden = false;
+          done.focus();
+          done.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return;
+        }
+        alertBox.textContent = texts.generic;
+        alertBox.hidden = false;
+      } catch {
+        alertBox.textContent = texts.generic;
+        alertBox.hidden = false;
+      } finally {
+        submit.disabled = false;
+        label.textContent = texts.submit;
+      }
+    });
+
+    done.querySelector('[data-again]').addEventListener('click', () => {
+      form.reset();
+      sync();
+      form.hidden = false;
+      done.hidden = true;
+      form.querySelector('input:not([type=hidden]), select')?.focus();
+    });
+  });
+</script>
+
+<style>
+  .iform-wrap {
+    --accent: var(--teal-ink);
+    --accent-bg: #e3f4f2;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border-radius: var(--radius-lg);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-top: 5px solid var(--accent);
+    box-shadow: var(--shadow);
+  }
+  .iform-wrap--exam {
+    --accent: #3f3d99;
+    --accent-bg: #ecebf8;
+  }
+  .iform {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .iform[hidden] {
+    display: none;
+  }
+  .iform__group {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .iform__group[hidden],
+  .ifield[hidden] {
+    display: none;
+  }
+  .iform__group legend {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    margin-bottom: 0.75rem;
+    padding: 0 0 0.45rem;
+    border-bottom: 1px solid var(--line);
+    font: 700 1.05rem var(--font-serif);
+    color: var(--navy);
+  }
+  .iform__group legend::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .iform__intro {
+    margin: -0.25rem 0 0.75rem;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .iform__grid {
+    display: grid;
+    gap: 0.9rem 1rem;
+  }
+  @media (min-width: 640px) {
+    .iform__grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    .ifield {
+      grid-column: 1 / -1;
+    }
+    .ifield--half {
+      grid-column: auto;
+    }
+  }
+  .ifield {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+    align-content: start;
+  }
+  .ifield > label {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--navy);
+  }
+  .ifield__req {
+    color: #b42318;
+  }
+  .ifield__opt {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .ifield input:not([type='checkbox']),
+  .ifield select,
+  .ifield textarea {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 0.85rem;
+    border: 1px solid #c3d2e1;
+    border-radius: 10px;
+    background: #fff;
+    font: 500 1rem var(--font-sans);
+    color: var(--ink);
+  }
+  .ifield textarea {
+    min-height: 90px;
+    padding: 0.7rem 0.85rem;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .ifield input:focus,
+  .ifield select:focus,
+  .ifield textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .ifield__hint {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .ifield__error {
+    display: none;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: #b42318;
+  }
+  .has-error .ifield__error {
+    display: block;
+  }
+  .has-error input:not([type='checkbox']),
+  .has-error select,
+  .has-error textarea,
+  .has-error .icheck {
+    border-color: #b42318;
+  }
+  .icheck {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid #c3d2e1;
+    border-radius: 10px;
+    background: var(--accent-bg);
+    font-size: 0.9rem;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .icheck input {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 1px 0 0;
+    accent-color: var(--accent);
+  }
+  .hp {
+    position: absolute;
+    left: -9999px;
+  }
+  .iform__alert {
+    padding: 0.8rem 1rem;
+    border-radius: 10px;
+    background: #fdecea;
+    color: #8a1c13;
+    font-weight: 500;
+  }
+  .iform__submit {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+  }
+  .iform__submit:hover {
+    color: #fff;
+    filter: brightness(0.92);
+  }
+  .iform__submit:disabled {
+    opacity: 0.8;
+    cursor: progress;
+  }
+  .iform__done {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 1.5rem 0.5rem;
+    text-align: center;
+  }
+  .iform__done[hidden] {
+    display: none;
+  }
+  .iform__check {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+  .iform__done h3 {
+    font-size: 1.5rem;
+  }
+  .iform__done p {
+    max-width: 46ch;
+    color: var(--muted);
+  }
+  .iform__next {
+    padding: 0.8rem 1rem;
+    border-radius: 10px;
+    background: var(--accent-bg);
+    color: var(--ink) !important;
+    font-weight: 600;
+  }
+</style>

@@ -1,30 +1,32 @@
 ---
 import { upcomingEvents } from '../data/events';
 import Icon from './Icon.astro';
-import { t, homePath, bookPath, otherLang, type Lang } from '../i18n/utils';
+import { t, homePath, bookPath, ieltsPath, otherLang, type Lang } from '../i18n/utils';
 
 interface Props {
   lang: Lang;
   /** On pages without the home sections (404), nav links point to the home page. */
   onHome?: boolean;
+  /** Language switch target (default: the other language's home page). */
+  switchHref?: string;
 }
 
-const { lang, onHome = true } = Astro.props;
+const { lang, onHome = true, switchHref } = Astro.props;
 const dict = t(lang);
 const other = otherLang(lang);
 const base = onHome ? '' : homePath(lang);
 
-const links = [
+const links: (readonly [string, string, string?])[] = [
   ['about', dict.nav.about],
-  ['ielts', dict.nav.ielts],
+  ['ielts', dict.nav.ielts, ieltsPath(lang)],
   ['pathway', dict.nav.pathway],
-  ['registration', dict.nav.registration],
+  ['registration', dict.nav.registration, `${ieltsPath(lang)}#exam`],
   ['membership', dict.nav.membership],
   ...(upcomingEvents().length ? ([['events', dict.nav.events]] as const) : []),
   ['team', dict.nav.team],
   ['faq', dict.nav.faq],
   ['contact', dict.nav.contact],
-] as const;
+];
 ---
 
 <header class="header" data-header>
@@ -42,7 +44,7 @@ const links = [
 
     <nav class="nav" id="site-nav" aria-label={dict.nav.menu} data-nav>
       <ul>
-        {links.map(([id, label]) => <li><a href={`${base}#${id}`}>{label}</a></li>)}
+        {links.map(([id, label, href]) => <li><a href={href ?? `${base}#${id}`}>{label}</a></li>)}
       </ul>
     </nav>
 
@@ -54,7 +56,7 @@ const links = [
       </a>
       <a
         class="lang-switch"
-        href={homePath(other)}
+        href={switchHref ?? homePath(other)}
         hreflang={other}
         lang={other}
         aria-label={dict.nav.switchLabel}
