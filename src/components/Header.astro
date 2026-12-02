@@ -80,10 +80,16 @@ const links: (readonly [string, string, string?])[] = [
   const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
   const nav = document.querySelector<HTMLElement>('[data-nav]');
 
+  // The menu opens right under the header, wherever it is (the event banner can push it down).
+  const placeMenu = () => header?.style.setProperty('--menu-top', `${Math.max(0, header.getBoundingClientRect().bottom)}px`);
+  window.addEventListener('resize', () => header?.classList.contains('is-open') && placeMenu());
+
   const setOpen = (open: boolean) => {
+    if (open) placeMenu();
     toggle?.setAttribute('aria-expanded', String(open));
     header?.classList.toggle('is-open', open);
     document.body.style.overflow = open ? 'hidden' : '';
+    document.documentElement.classList.toggle('menu-open', open);
   };
 
   toggle?.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
@@ -120,6 +126,10 @@ const links: (readonly [string, string, string?])[] = [
     -webkit-backdrop-filter: saturate(1.4) blur(12px);
     border-bottom: 1px solid transparent;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  /* The floating chapter indicator stays out of the way of the open menu. */
+  :global(html.menu-open [data-mb]) {
+    display: none;
   }
   .header.is-scrolled {
     border-bottom-color: var(--line);
@@ -262,9 +272,17 @@ const links: (readonly [string, string, string?])[] = [
     .menu-toggle {
       display: grid;
     }
+    /* backdrop-filter would make the header the containing block of the fixed menu */
+    .header.is-open {
+      background: #fff;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border-bottom-color: var(--line);
+    }
     .nav {
       position: fixed;
-      inset: var(--header-h) 0 0 0;
+      inset: var(--menu-top, var(--header-h)) 0 0 0;
+      z-index: 60;
       padding: 1.5rem var(--gutter) 2rem;
       background: #fff;
       border-top: 1px solid var(--line);
